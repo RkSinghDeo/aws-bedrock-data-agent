@@ -5,14 +5,18 @@ Sanitizes user input, adds session context (e.g., user department, allowed
 databases), and blocks queries that reference restricted tables.
 """
 
-import json
 import re
 
+# \b treats "_" as a word character, so r"\bpii\b" never matched "pii_customers"
+# or "customer_pii". These lookarounds only treat letters and digits as part of
+# the word, so snake_case table names like pii_customers are caught.
+_WORD_START = r"(?<![a-z0-9])"
+_WORD_END = r"(?![a-z0-9])"
 
 BLOCKED_TABLE_PATTERNS = [
-    r"\bpii\b",
-    r"\braw_credentials\b",
-    r"\bpayment_tokens\b",
+    _WORD_START + r"pii" + _WORD_END,
+    _WORD_START + r"raw_credentials" + _WORD_END,
+    _WORD_START + r"payment_tokens" + _WORD_END,
 ]
 
 

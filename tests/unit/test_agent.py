@@ -1,7 +1,6 @@
 """Unit tests for the Bedrock Data Agent components."""
 
 import json
-import pytest
 from unittest.mock import MagicMock, patch
 
 

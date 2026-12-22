@@ -1,0 +1,6 @@
+# CI and local test dependencies. pyproject.toml has the same ranges for poetry users.
+aws-cdk-lib>=2.180.0,<3
+constructs>=10.3.0,<11
+boto3>=1.34
+pytest>=8.0
+ruff>=0.4,<0.16
