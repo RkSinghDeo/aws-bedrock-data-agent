@@ -69,6 +69,14 @@ _FORBIDDEN = re.compile(
 )
 _ALLOWED_FIRST_WORDS = ("SELECT", "WITH", "SHOW", "DESCRIBE")
 
+# Tables nobody should reach through the agent. "_" counts as a word character
+# for \b, so r"\bpii\b" would miss "pii_customers". These lookarounds only treat
+# letters and digits as part of the word.
+_RESTRICTED = re.compile(
+    r"(?<![a-z0-9])(pii|raw_credentials|payment_tokens)(?![a-z0-9])", re.IGNORECASE
+)
+_TABLE_NAME = re.compile(r"[A-Za-z0-9_]+")
+
 
 def _validate_sql(sql: str) -> str | None:
     """Allow one read-only statement; return an error message or None.
@@ -87,6 +95,17 @@ def _validate_sql(sql: str) -> str | None:
     match = _FORBIDDEN.search(upper)
     if match:
         return f"Statement contains forbidden keyword: {match.group(1)}"
+    if _RESTRICTED.search(statement):
+        return "This query touches a restricted table"
+    return None
+
+
+def _validate_table_name(table: str) -> str | None:
+    """Check the name before it goes into a DESCRIBE statement."""
+    if not _TABLE_NAME.fullmatch(table):
+        return "Invalid table name"
+    if _RESTRICTED.search(table):
+        return "This table is restricted"
     return None
 
 
@@ -142,12 +161,16 @@ def handler(event: dict, context: object) -> dict:
             _wait_for_query(execution_id)
             rows = _fetch_results(execution_id, max_rows=100)
             tables = [list(r.values())[0] for r in rows if r]
+            tables = [t for t in tables if not _RESTRICTED.search(t)]
             response_body = {"database": DATABASE, "tables": tables}
 
         elif api_path == "/describe_table":
             table = parameters.get("table_name", "")
             if not table:
                 raise ValueError("Missing required parameter: table_name")
+            error = _validate_table_name(table)
+            if error:
+                raise ValueError(error)
             execution_id = _start_query(f"DESCRIBE {DATABASE}.{table}")
             _wait_for_query(execution_id)
             rows = _fetch_results(execution_id, max_rows=200)

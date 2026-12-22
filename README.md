@@ -4,7 +4,7 @@
 
 > **Result:** Natural language interface to an Apache Iceberg data lakehouse — business users ask questions in plain English, the Bedrock Agent generates and executes Athena SQL automatically.
 
-Amazon Bedrock Agent (Claude 3.5 Sonnet) + Athena action group + Iceberg Gold layer. CDK v2 deployment. Input validation via pre-processing Lambda. Fully serverless — zero infrastructure to manage.
+Amazon Bedrock Agent (Claude 3.5 Sonnet) + Athena action group + Iceberg Gold layer. CDK v2 deployment. The Lambda that runs the SQL only accepts read-only queries and refuses restricted tables. Fully serverless — zero infrastructure to manage.
 
 ---
 
@@ -19,7 +19,6 @@ Data analysts and business users need to query the Gold layer of an Iceberg lake
 ```mermaid
 graph LR
     USER[Business User\nSlack · Web UI · API] -->|natural language question| AGENT[Amazon Bedrock Agent\nClaude 3.5 Sonnet]
-    AGENT -->|pre-processing| PREP[Lambda\nAgent Preprocessor\ninput validation]
     AGENT -->|action group| EXEC[Lambda\nAthena Executor\nrun_sql_query · list_tables · describe_table]
     EXEC -->|StartQueryExecution| ATHENA[Amazon Athena\nbedrock-agent-queries workgroup]
     ATHENA -->|reads| ICEBERG[(S3 Iceberg\nGold Layer\nfct_daily_revenue · fct_pipeline_health)]
@@ -72,10 +71,8 @@ aws-bedrock-data-agent/
 │   └── stacks/
 │       └── agent_stack.py                  # Bedrock Agent · Lambdas · Athena · S3 · IAM
 ├── lambdas/
-│   ├── athena_executor/
-│   │   └── handler.py                      # Action group handler (NL2SQL execution)
-│   └── agent_preprocessor/
-│       └── handler.py                      # Pre-processing hook (input validation)
+│   └── athena_executor/
+│       └── handler.py                      # Runs the SQL, read-only, blocks restricted tables
 ├── tests/
 │   └── unit/
 │       └── test_agent.py                   # pytest — SQL validation, response envelopes

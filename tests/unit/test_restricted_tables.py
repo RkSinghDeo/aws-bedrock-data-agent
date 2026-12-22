@@ -1,8 +1,8 @@
-"""Edge cases for the restricted-table check in the pre-processor."""
+"""Edge cases for the restricted-table check in the Athena executor."""
 
 import pytest
 
-from lambdas.agent_preprocessor.handler import _contains_blocked_pattern
+from lambdas.athena_executor.handler import _RESTRICTED
 
 
 @pytest.mark.parametrize(
@@ -17,7 +17,7 @@ from lambdas.agent_preprocessor.handler import _contains_blocked_pattern
     ],
 )
 def test_blocks_restricted_names_inside_snake_case(text):
-    assert _contains_blocked_pattern(text) is not None
+    assert _RESTRICTED.search(text) is not None
 
 
 @pytest.mark.parametrize(
@@ -31,4 +31,4 @@ def test_blocks_restricted_names_inside_snake_case(text):
     ],
 )
 def test_allows_names_that_only_contain_the_letters(text):
-    assert _contains_blocked_pattern(text) is None
+    assert _RESTRICTED.search(text) is None

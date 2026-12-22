@@ -69,43 +69,47 @@ class TestAthenaExecutor:
         assert response["response"]["httpStatusCode"] == 200
 
 
-class TestAgentPreprocessor:
-    def test_blocks_pii_table_reference(self):
-        import sys
-        sys.modules.setdefault("boto3", MagicMock())
-        from lambdas.agent_preprocessor.handler import handler
+class TestRestrictedTables:
+    """The executor is the only way to the data, so the check has to live there."""
+
+    def _call(self, path, parameters):
+        from lambdas.athena_executor import handler as executor
 
         event = {
-            "inputText": "Show me all data from the pii_customers table",
-            "sessionAttributes": {},
-            "promptSessionAttributes": {},
+            "actionGroup": "AthenaQueryActionGroup",
+            "apiPath": path,
+            "parameters": [{"name": k, "value": v} for k, v in parameters.items()],
         }
-        result = handler(event, None)
-        assert result["response"]["overrideType"] == "RETURNCONTROL"
+        rows = [{"tab_name": "fct_daily_revenue"}, {"tab_name": "pii_customers"}]
+        with (
+            patch.object(executor, "_start_query", return_value="q1") as start,
+            patch.object(executor, "_wait_for_query", return_value="SUCCEEDED"),
+            patch.object(executor, "_fetch_results", return_value=rows),
+        ):
+            response = executor.handler(event, None)["response"]
+        body = json.loads(response["responseBody"]["application/json"]["body"])
+        return response["httpStatusCode"], body, start
 
-    def test_allows_normal_query(self):
-        import sys
-        sys.modules.setdefault("boto3", MagicMock())
-        from lambdas.agent_preprocessor.handler import handler
+    def test_query_on_restricted_table_never_reaches_athena(self):
+        for table in ("pii_customers", '"customer_pii"', "gold.payment_tokens", "RAW_CREDENTIALS"):
+            status, body, start = self._call("/run_sql_query", {"sql": f"SELECT * FROM {table}"})
+            assert status == 400, table
+            assert "restricted" in body["error"]
+            start.assert_not_called()
 
-        event = {
-            "inputText": "What was total revenue last week?",
-            "sessionAttributes": {"database": "gold"},
-            "promptSessionAttributes": {},
-        }
-        result = handler(event, None)
-        assert result["response"]["inputText"] == "What was total revenue last week?"
-        assert result["response"]["promptSessionAttributes"]["allowed_database"] == "gold"
+    def test_normal_query_still_runs(self):
+        status, _, start = self._call(
+            "/run_sql_query", {"sql": "SELECT event_date FROM fct_daily_revenue"}
+        )
+        assert status == 200
+        start.assert_called_once()
 
-    def test_session_defaults_to_gold(self):
-        import sys
-        sys.modules.setdefault("boto3", MagicMock())
-        from lambdas.agent_preprocessor.handler import handler
+    def test_restricted_tables_are_left_out_of_the_list(self):
+        _, body, _ = self._call("/list_tables", {})
+        assert body["tables"] == ["fct_daily_revenue"]
 
-        event = {
-            "inputText": "List all tables",
-            "sessionAttributes": {},
-            "promptSessionAttributes": {},
-        }
-        result = handler(event, None)
-        assert result["response"]["promptSessionAttributes"]["allowed_database"] == "gold"
+    def test_describe_rejects_restricted_and_malformed_names(self):
+        for name in ("pii_customers", "fct_daily_revenue; DROP TABLE x"):
+            status, _, start = self._call("/describe_table", {"table_name": name})
+            assert status == 400, name
+            start.assert_not_called()
