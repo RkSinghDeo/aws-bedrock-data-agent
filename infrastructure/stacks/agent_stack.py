@@ -23,7 +23,6 @@ class BedrockDataAgentStack(Stack):
     - S3 bucket for Athena query results
     - Athena workgroup scoped to the Gold Iceberg database
     - Lambda: athena_executor — action group handler (run_sql_query, list_tables, describe_table)
-    - Lambda: agent_preprocessor — pre-processing hook (input validation, session enrichment)
     - Bedrock Agent (Claude 3.5 Sonnet) with the Athena action group
     - Bedrock Agent Alias (LIVE)
     """
@@ -106,19 +105,6 @@ class BedrockDataAgentStack(Stack):
             description="Bedrock Agent action group — executes Athena SQL and returns results",
         )
 
-        # ── Agent Pre-processor Lambda ────────────────────────────────────────
-        preprocessor_fn = lambda_.Function(
-            self,
-            "AgentPreprocessorFn",
-            runtime=lambda_.Runtime.PYTHON_3_12,
-            handler="handler.handler",
-            code=lambda_.Code.from_asset("lambdas/agent_preprocessor"),
-            role=lambda_role,
-            timeout=Duration.seconds(10),
-            memory_size=256,
-            description="Bedrock Agent pre-processing hook — validates and enriches user input",
-        )
-
         # ── Bedrock Agent service role ─────────────────────────────────────────
         agent_role = iam.Role(
             self,
@@ -146,18 +132,12 @@ class BedrockDataAgentStack(Stack):
         agent_role.add_to_policy(
             iam.PolicyStatement(
                 actions=["lambda:InvokeFunction"],
-                resources=[athena_fn.function_arn, preprocessor_fn.function_arn],
+                resources=[athena_fn.function_arn],
             )
         )
 
-        # Allow Bedrock to invoke the Lambdas
+        # Allow Bedrock to invoke the Lambda
         athena_fn.add_permission(
-            "AllowBedrock",
-            principal=iam.ServicePrincipal("bedrock.amazonaws.com"),
-            action="lambda:InvokeFunction",
-            source_account=self.account,
-        )
-        preprocessor_fn.add_permission(
             "AllowBedrock",
             principal=iam.ServicePrincipal("bedrock.amazonaws.com"),
             action="lambda:InvokeFunction",
