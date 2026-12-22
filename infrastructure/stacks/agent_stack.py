@@ -11,6 +11,12 @@ from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
+# Bedrock Agents stopped getting new models in July 2026. Sonnet 4.6 is one it
+# still offers. In the US it is called through an inference profile, which can
+# send a request to any US region.
+MODEL_ID = "anthropic.claude-sonnet-4-6"
+INFERENCE_PROFILE = f"us.{MODEL_ID}"
+
 
 class BedrockDataAgentStack(Stack):
     """
@@ -23,7 +29,7 @@ class BedrockDataAgentStack(Stack):
     - S3 bucket for Athena query results
     - Athena workgroup scoped to the Gold Iceberg database
     - Lambda: athena_executor — action group handler (run_sql_query, list_tables, describe_table)
-    - Bedrock Agent (Claude 3.5 Sonnet) with the Athena action group
+    - Bedrock Agent (Claude Sonnet 4.6) with the Athena action group
     - Bedrock Agent Alias (LIVE)
     """
 
@@ -122,9 +128,15 @@ class BedrockDataAgentStack(Stack):
         )
         agent_role.add_to_policy(
             iam.PolicyStatement(
-                actions=["bedrock:InvokeModel"],
+                actions=[
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream",
+                    "bedrock:GetInferenceProfile",
+                    "bedrock:GetFoundationModel",
+                ],
                 resources=[
-                    f"arn:aws:bedrock:{self.region}::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0"
+                    f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/{INFERENCE_PROFILE}",
+                    f"arn:aws:bedrock:*::foundation-model/{MODEL_ID}",
                 ],
             )
         )
@@ -153,7 +165,7 @@ class BedrockDataAgentStack(Stack):
                 "Natural language interface to the AWS data lakehouse. "
                 "Ask questions in plain English — the agent generates and executes Athena SQL."
             ),
-            foundation_model="anthropic.claude-3-5-sonnet-20241022-v2:0",
+            foundation_model=INFERENCE_PROFILE,
             agent_resource_role_arn=agent_role.role_arn,
             instruction=(
                 "You are a helpful data analyst assistant with access to an AWS data lakehouse "

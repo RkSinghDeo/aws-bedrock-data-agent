@@ -4,7 +4,7 @@
 
 > **Result:** Natural language interface to an Apache Iceberg data lakehouse — business users ask questions in plain English, the Bedrock Agent generates and executes Athena SQL automatically.
 
-Amazon Bedrock Agent (Claude 3.5 Sonnet) + Athena action group + Iceberg Gold layer. CDK v2 deployment. The Lambda that runs the SQL only accepts read-only queries and refuses restricted tables. Fully serverless — zero infrastructure to manage.
+Amazon Bedrock Agent (Claude Sonnet 4.6) + Athena action group + Iceberg Gold layer. CDK v2 deployment. The Lambda that runs the SQL only accepts read-only queries and refuses restricted tables. Fully serverless — zero infrastructure to manage.
 
 ---
 
@@ -18,7 +18,7 @@ Data analysts and business users need to query the Gold layer of an Iceberg lake
 
 ```mermaid
 graph LR
-    USER[Business User\nSlack · Web UI · API] -->|natural language question| AGENT[Amazon Bedrock Agent\nClaude 3.5 Sonnet]
+    USER[Business User\nSlack · Web UI · API] -->|natural language question| AGENT[Amazon Bedrock Agent\nClaude Sonnet 4.6]
     AGENT -->|action group| EXEC[Lambda\nAthena Executor\nrun_sql_query · list_tables · describe_table]
     EXEC -->|StartQueryExecution| ATHENA[Amazon Athena\nbedrock-agent-queries workgroup]
     ATHENA -->|reads| ICEBERG[(S3 Iceberg\nGold Layer\nfct_daily_revenue · fct_pipeline_health)]
@@ -92,12 +92,12 @@ pytest -q
 python app.py   # cdk synth, writes the template to cdk.out/
 ```
 
-To deploy:
+To deploy (US regions, in an account that already uses Bedrock Agents, since AWS closed the service to new accounts in July 2026):
 
 ```bash
 pip install poetry && poetry install
 
-# Enable Claude 3.5 Sonnet model access in AWS Console → Bedrock → Model access
+# Enable Claude Sonnet 4.6 model access in AWS Console → Bedrock → Model access
 # Then deploy:
 cdk deploy --context account=ACCOUNT_ID
 
@@ -111,7 +111,7 @@ cdk deploy --context account=ACCOUNT_ID
 
 | Resource | Per query |
 |----------|-----------|
-| Bedrock Claude 3.5 Sonnet | ~$0.003 input + ~$0.015 output |
+| Bedrock Claude Sonnet 4.6 | ~$0.003 input + ~$0.015 output |
 | Lambda (athena_executor) | ~$0.00001 |
 | Athena query | ~$0.005 per 5 GB scanned (Iceberg partition pruning keeps it low) |
 | **Total per query** | **~$0.02–0.05** |
@@ -122,4 +122,4 @@ Bedrock Agent has no idle cost — you pay only per conversation turn.
 
 ## Tech Stack
 
-AWS CDK v2 · Amazon Bedrock Agents · Claude 3.5 Sonnet · Amazon Athena · Apache Iceberg · AWS Lambda · Amazon S3 · Python 3.12 · Poetry · pytest
+AWS CDK v2 · Amazon Bedrock Agents · Claude Sonnet 4.6 · Amazon Athena · Apache Iceberg · AWS Lambda · Amazon S3 · Python 3.12 · Poetry · pytest
