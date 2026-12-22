@@ -1,0 +1,7 @@
+# About box, topics and visibility for this repo. The Settings GitHub App
+# applies this on push to main.
+repository:
+  description: "Bedrock Agent that turns plain English questions into Athena SQL over an Iceberg gold layer, with a Lambda that checks input first. Built with CDK."
+  homepage: https://rksinghdeo.github.io
+  topics: amazon-bedrock, athena, apache-iceberg, text-to-sql, aws-cdk
+  private: false
