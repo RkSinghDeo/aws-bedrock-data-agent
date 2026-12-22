@@ -3,12 +3,12 @@ from aws_cdk import (
     Duration,
     RemovalPolicy,
     Stack,
-    aws_athena as athena,
-    aws_bedrock as bedrock,
-    aws_iam as iam,
-    aws_lambda as lambda_,
-    aws_s3 as s3,
 )
+from aws_cdk import aws_athena as athena
+from aws_cdk import aws_bedrock as bedrock
+from aws_cdk import aws_iam as iam
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
 

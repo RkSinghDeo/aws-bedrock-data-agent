@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import aws_cdk as cdk
+
 from infrastructure.stacks.agent_stack import BedrockDataAgentStack
 
 app = cdk.App()
