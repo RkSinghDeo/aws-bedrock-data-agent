@@ -8,6 +8,7 @@ structured results the agent can embed in its final response.
 
 import json
 import os
+import re
 import time
 
 import boto3
@@ -63,13 +64,29 @@ def _fetch_results(execution_id: str, max_rows: int = 50) -> list[dict]:
     return results
 
 
+_FORBIDDEN = re.compile(
+    r"\b(DROP|DELETE|INSERT|UPDATE|CREATE|ALTER|TRUNCATE|MERGE|GRANT|UNLOAD)\b"
+)
+_ALLOWED_FIRST_WORDS = ("SELECT", "WITH", "SHOW", "DESCRIBE")
+
+
 def _validate_sql(sql: str) -> str | None:
-    """Reject obviously dangerous statements; return error message or None."""
-    upper = sql.strip().upper()
-    forbidden = ("DROP ", "DELETE ", "INSERT ", "UPDATE ", "CREATE ", "ALTER ", "TRUNCATE ")
-    for keyword in forbidden:
-        if upper.startswith(keyword) or f" {keyword}" in upper:
-            return f"Statement contains forbidden keyword: {keyword.strip()}"
+    """Allow one read-only statement; return an error message or None.
+
+    The old check only looked for a keyword after a space, so
+    "SELECT 1;DROP TABLE x" or a DROP after a newline got through.
+    """
+    statement = sql.strip().rstrip(";").strip()
+    if not statement:
+        return "Empty statement"
+    if ";" in statement:
+        return "Only one statement per query is allowed"
+    upper = statement.upper()
+    if not upper.startswith(_ALLOWED_FIRST_WORDS):
+        return "Only SELECT, WITH, SHOW and DESCRIBE queries are allowed"
+    match = _FORBIDDEN.search(upper)
+    if match:
+        return f"Statement contains forbidden keyword: {match.group(1)}"
     return None
 
 
