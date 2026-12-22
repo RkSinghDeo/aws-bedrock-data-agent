@@ -1,8 +1,6 @@
 # aws-bedrock-data-agent
 
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
-[![AWS CDK v2](https://img.shields.io/badge/CDK-v2-orange.svg)](https://docs.aws.amazon.com/cdk/v2/guide/home.html)
-[![Amazon Bedrock](https://img.shields.io/badge/Bedrock-Claude%203.5%20Sonnet-blueviolet.svg)](https://aws.amazon.com/bedrock/)
+[![ci](https://github.com/RkSinghDeo/aws-bedrock-data-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/RkSinghDeo/aws-bedrock-data-agent/actions/workflows/ci.yml)
 
 > **Result:** Natural language interface to an Apache Iceberg data lakehouse — business users ask questions in plain English, the Bedrock Agent generates and executes Athena SQL automatically.
 
@@ -87,6 +85,17 @@ aws-bedrock-data-agent/
 ---
 
 ## Quick Start
+
+Run the checks locally (no AWS account needed). These are the same steps CI runs:
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+pytest -q
+python app.py   # cdk synth, writes the template to cdk.out/
+```
+
+To deploy:
 
 ```bash
 pip install poetry && poetry install
